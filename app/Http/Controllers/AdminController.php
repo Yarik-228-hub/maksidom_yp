@@ -327,7 +327,7 @@ class AdminController extends Controller
     {
         $this->checkAdmin();
         $tickets = DB::table('tickets as t')->join('users as u', 'u.id', '=', 't.user_id')
-            ->select('t.*', 'u.fio')->orderByRaw("CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END")
+            ->select('t.*', 'u.fio', 'u.phone', 'u.email')->orderByRaw("CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END")
             ->orderByDesc('t.created_at')->paginate(15);
         return view('admin.tickets', compact('tickets'));
     }
