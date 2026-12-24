@@ -101,6 +101,8 @@ class CabinetController extends Controller
 
         $data = $request->validate([
             'fio' => ['required','max:150','regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
+            'phone' => ['required','regex:/^[0-9]{10,15}$/'],
+            'email' => ['required','email','max:150',Rule::unique('users','email')->ignore($user->id)],
             'organization' => ['nullable','max:150'],
             'city' => ['required','max:100'],
             'contacts' => ['nullable','max:255'],
@@ -126,7 +128,7 @@ class CabinetController extends Controller
             $photo = $request->file('photo')->store('uploads/profiles', 'public');
         }
 
-        DB::table('users')->where('id', $user->id)->update(['fio' => $data['fio'], 'updated_at' => now()]);
+        DB::table('users')->where('id', $user->id)->update(['fio' => $data['fio'], 'phone' => $data['phone'], 'email' => $data['email'], 'updated_at' => now()]);
         DB::table('executor_profiles')->where('user_id', $user->id)->update([
             'organization' => $data['organization'] ?? null,
             'city' => $data['city'],
