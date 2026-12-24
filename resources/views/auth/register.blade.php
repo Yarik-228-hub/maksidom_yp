@@ -16,7 +16,7 @@
             <label>Логин *<input type="text" name="login" value="{{ old('login') }}" required></label>
             <label>Телефон *<input type="text" name="phone" value="{{ old('phone') }}" placeholder="79001234567" required></label>
         </div>
-        <label>Email *<input type="email" name="email" value="{{ old('email') }}" required></label>
+        <label>Электронная почта *<input type="email" name="email" value="{{ old('email') }}" required></label>
         <div class="two-cols">
             <label>Пароль *<input type="password" name="password" required></label>
             <label>Повторите пароль *<input type="password" name="password_confirmation" required></label>

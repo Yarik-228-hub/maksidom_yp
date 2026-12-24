@@ -8,53 +8,11 @@ use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
-    public function dashboard(Request $request)
-    {
-        $this->checkAdmin();
-        $periods = ['all'=>'Весь период','month'=>'Текущий месяц','3m'=>'Последние 3 месяца','6m'=>'Последние 6 месяцев','year'=>'Текущий год'];
-        $period = array_key_exists($request->query('period','all'), $periods) ? $request->query('period','all') : 'all';
-        $since = match ($period) {
-            'month' => now()->startOfMonth(),
-            '3m' => now()->subMonths(3)->startOfDay(),
-            '6m' => now()->subMonths(6)->startOfDay(),
-            'year' => now()->startOfYear(),
-            default => null,
-        };
-
-        $userQuery = DB::table('users');
-        if ($since) $userQuery->where('created_at', '>=', $since);
-        $customers = (clone $userQuery)->where('role','customer')->count();
-        $executors = (clone $userQuery)->where('role','executor')->count();
-        $approved = DB::table('executor_profiles')->join('users','users.id','=','executor_profiles.user_id')
-            ->where('moderation_status','approved')->when($since, fn($q) => $q->where('users.created_at','>=',$since))->count();
-
-        $requestQuery = DB::table('requests')->when($since, fn($q) => $q->where('created_at','>=',$since));
-        $byStatus = (clone $requestQuery)->select('status', DB::raw('COUNT(*) as n'))->groupBy('status')->pluck('n','status');
-        $avgRating = DB::table('reviews')->where('is_hidden', false)->when($since, fn($q) => $q->where('created_at','>=',$since))->avg('rating');
-        $popular = DB::table('categories as c')->leftJoin('requests as r', function ($join) use ($since) {
-                $join->on('r.category_id','=','c.id')->where('r.status','=','completed');
-                if ($since) $join->where('r.created_at','>=',$since);
-            })->select('c.name', DB::raw('COUNT(r.id) as n'))->groupBy('c.id','c.name')
-            ->orderByDesc('n')->orderBy('c.name')->limit(6)->get();
-
-        $cards = [
-            'Заказчиков' => $customers,
-            'Исполнителей' => $executors,
-            'Прошли модерацию' => $approved,
-            'Создано заявок' => $byStatus->sum(),
-            'Открытых заявок' => $byStatus['open'] ?? 0,
-            'Активных заказов' => ($byStatus['choosing'] ?? 0) + ($byStatus['in_progress'] ?? 0) + ($byStatus['review'] ?? 0),
-            'Завершённых заказов' => $byStatus['completed'] ?? 0,
-            'Отменённых заказов' => $byStatus['cancelled'] ?? 0,
-            'Средний рейтинг' => $avgRating === null ? '—' : number_format((float)$avgRating, 2),
-        ];
-        return view('admin.dashboard', compact('periods','period','cards','byStatus','popular'));
-    }
-
     public function moderation()
     {
         $this->checkAdmin();
         $executors = DB::table('executor_profiles as p')->join('users as u','u.id','=','p.user_id')
+            ->where('p.moderation_status', 'pending')
             ->select('u.id','u.fio','u.login','u.email','u.phone','u.is_blocked','p.*')
             ->orderByRaw("CASE p.moderation_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END")
             ->orderBy('u.created_at')->paginate(15);
@@ -80,9 +38,7 @@ class AdminController extends Controller
             'rejected' => 'Профиль отклонён. Замечания администратора: '.($data['moderation_comment'] ?? 'Исправьте данные и отправьте повторно.'),
             default => 'Деятельность исполнителя приостановлена администратором.',
         };
-        DB::table('notifications')->insert([
-            'user_id'=>$id,'text'=>$message,'is_read'=>false,'created_at'=>now(),
-        ]);
+        // Уведомления отключены.
         return back()->with('success','Статус профиля обновлён.');
     }
 
@@ -141,10 +97,7 @@ class AdminController extends Controller
                 DB::table('executor_profiles')->where('user_id',$id)->whereIn('moderation_status',['approved','blocked'])
                     ->update(['moderation_status'=>$blocked ? 'blocked' : 'approved']);
             }
-            DB::table('notifications')->insert([
-                'user_id'=>$id,'text'=>$blocked ? 'Ваш аккаунт заблокирован администратором.' : 'Ваш аккаунт разблокирован.',
-                'is_read'=>false,'created_at'=>now(),
-            ]);
+            // Уведомления отключены.
         });
         return back()->with('success',$blocked ? 'Пользователь заблокирован.' : 'Пользователь разблокирован.');
     }
@@ -286,6 +239,52 @@ class AdminController extends Controller
         return back()->with('success','Статус вида услуги изменён.');
     }
 
+    public function contentModeration()
+    {
+        $this->checkAdmin();
+        $services = DB::table('executor_services as es')
+            ->join('users as u', 'u.id', '=', 'es.executor_id')
+            ->join('services as s', 's.id', '=', 'es.service_id')
+            ->where('es.moderation_status', 'pending')->where('es.is_deleted', false)
+            ->select('es.id', 'es.description', 'es.min_price', 'es.unit', 'es.photo', 'u.fio', 's.name as service_name')
+            ->orderBy('es.id')->paginate(10, ['*'], 'services_page');
+        $portfolio = DB::table('portfolio as p')
+            ->join('users as u', 'u.id', '=', 'p.executor_id')
+            ->where('p.moderation_status', 'pending')
+            ->select('p.id', 'p.title', 'p.photo', 'u.fio')
+            ->orderBy('p.id')->paginate(10, ['*'], 'portfolio_page');
+        return view('admin.content-moderation', compact('services', 'portfolio'));
+    }
+
+    public function updateContentModeration(Request $request, string $type, int $id)
+    {
+        $this->checkAdmin();
+        abort_unless(in_array($type, ['service', 'portfolio'], true), 404);
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['approved', 'rejected'])],
+            'moderation_comment' => ['required_if:status,rejected', 'nullable', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $table = $type === 'service' ? 'executor_services' : 'portfolio';
+        $item = DB::table($table)->where('id', $id)->first();
+        abort_unless($item, 404);
+        if ($type === 'service' && $item->is_deleted) abort(404);
+
+        DB::transaction(function () use ($table, $item, $data, $type, $id) {
+            DB::table($table)->where('id', $id)->update([
+                'moderation_status' => $data['status'],
+                'moderation_comment' => $data['status'] === 'rejected' ? $data['moderation_comment'] : null,
+            ]);
+            $label = $type === 'service' ? 'Услуга' : 'Работа портфолио';
+            $message = $data['status'] === 'approved'
+                ? $label.' одобрена модератором и опубликована.'
+                : $label.' отклонена модератором: '.$data['moderation_comment'];
+            // Уведомления отключены.
+        });
+
+        return back()->with('success', 'Решение по материалу сохранено.');
+    }
+
     public function feedback()
     {
         $this->checkAdmin();
@@ -320,7 +319,7 @@ class AdminController extends Controller
     {
         $this->checkAdmin();
         $tickets = DB::table('tickets as t')->join('users as u', 'u.id', '=', 't.user_id')
-            ->select('t.*', 'u.fio')->orderByRaw("CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END")
+            ->select('t.*', 'u.fio', 'u.phone', 'u.email')->orderByRaw("CASE t.status WHEN 'new' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END")
             ->orderByDesc('t.created_at')->paginate(15);
         return view('admin.tickets', compact('tickets'));
     }
@@ -329,7 +328,7 @@ class AdminController extends Controller
     {
         $this->checkAdmin();
         $ticket = DB::table('tickets as t')->join('users as u', 'u.id', '=', 't.user_id')
-            ->where('t.id', $id)->select('t.*', 'u.fio')->first();
+            ->where('t.id', $id)->select('t.*', 'u.fio', 'u.phone', 'u.email')->first();
         abort_unless($ticket, 404);
         $messages = DB::table('ticket_messages as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.ticket_id', $id)->select('m.*', 'u.fio', 'u.role')->orderBy('m.id')->get();
@@ -344,7 +343,7 @@ class AdminController extends Controller
         $data = $request->validate(['message' => 'required|string|min:2|max:5000', 'status' => ['required', Rule::in(['new', 'in_progress', 'waiting_user', 'solved', 'closed'])]]);
         DB::table('ticket_messages')->insert(['ticket_id' => $id, 'user_id' => auth()->id(), 'message' => $data['message'], 'created_at' => now()]);
         DB::table('tickets')->where('id', $id)->update(['status' => $data['status']]);
-        DB::table('notifications')->insert(['user_id' => $ticket->user_id, 'text' => 'Администратор ответил на обращение №'.$id.'.', 'is_read' => false, 'created_at' => now()]);
+        // Уведомления отключены.
         return back()->with('success', 'Ответ отправлен.');
     }
 

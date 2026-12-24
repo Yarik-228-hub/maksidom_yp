@@ -5,11 +5,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
     public function up(): void {
-        if (!Schema::hasTable('categories')) {
-            Schema::create('categories', function (Blueprint $table) {
-                // исходное содержимое
-            });
-        }
         Schema::create('subcategories', function (Blueprint $table) {
             $table->id();
             $table->foreignId('category_id')->constrained()->restrictOnDelete();
@@ -61,6 +56,5 @@ return new class extends Migration {
         Schema::dropIfExists('executor_profiles');
         Schema::dropIfExists('services');
         Schema::dropIfExists('subcategories');
-        Schema::dropIfExists('categories');
     }
 };

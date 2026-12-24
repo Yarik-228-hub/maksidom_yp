@@ -11,9 +11,9 @@ class CatalogController extends Controller
         $query = DB::table('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
             ->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')->join('categories as c', 'c.id', '=', 'sc.category_id')
             ->join('users as u', 'u.id', '=', 'es.executor_id')->join('executor_profiles as p', 'p.user_id', '=', 'u.id')
-            ->where('es.is_deleted', false)->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->where('p.moderation_status', 'approved')->where('u.is_blocked', false)
+            ->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->where('p.moderation_status', 'approved')->where('u.is_blocked', false)
             ->select('es.*', 's.name as service_name', 's.description as service_description', 'sc.name as subcategory', 'c.name as category', 'u.fio', 'u.id as executor_id', 'p.city', 'p.photo as profile_photo')
-            ->selectSub(DB::table('executor_services as other')->whereColumn('other.service_id', 'es.service_id')->where('other.is_deleted', false)->selectRaw('COUNT(DISTINCT other.executor_id)'), 'executor_count');
+            ->selectSub(DB::table('executor_services as other')->whereColumn('other.service_id', 'es.service_id')->where('other.is_deleted', false)->where('other.moderation_status', 'approved')->selectRaw('COUNT(DISTINCT other.executor_id)'), 'executor_count');
         if ($request->filled('category')) $query->where('c.id', $request->query('category'));
         if ($request->filled('subcategory')) $query->where('s.subcategory_id', $request->query('subcategory'));
         if ($request->filled('city')) $query->where('p.city', 'like', '%'.$request->query('city').'%');
@@ -55,7 +55,7 @@ class CatalogController extends Controller
             ->selectSub((clone $ratingQuery)->where('r.rating', '>=', 4)->selectRaw('COUNT(*)'), 'positive')
             ->selectSub(DB::table('offers as o')->join('requests as rq', 'rq.id', '=', 'o.request_id')
                 ->whereColumn('o.executor_id', 'u.id')->where('o.status', 'accepted')->where('rq.status', 'completed')->selectRaw('COUNT(*)'), 'done')
-            ->selectSub(DB::table('executor_services as es')->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->selectRaw('MIN(es.min_price)'), 'min_price');
+            ->selectSub(DB::table('executor_services as es')->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->selectRaw('MIN(es.min_price)'), 'min_price');
 
         if ($q !== '') {
             $like = '%'.$q.'%';
@@ -64,7 +64,7 @@ class CatalogController extends Controller
                     ->orWhere('p.organization', 'like', $like)
                     ->orWhereExists(function ($exists) use ($like) {
                         $exists->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
-                            ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)
+                            ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')
                             ->where(function ($w) use ($like) { $w->where('s.name', 'like', $like)->orWhere('es.description', 'like', $like); });
                     });
             });
@@ -74,20 +74,20 @@ class CatalogController extends Controller
                 $sub->where('p.main_category_id', $category)->orWhereExists(function ($exists) use ($category) {
                     $exists->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
                         ->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
-                        ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('sc.category_id', $category);
+                        ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('sc.category_id', $category);
                 });
             });
         }
         if ($subcategory) {
             $query->whereExists(function ($exists) use ($subcategory) {
                 $exists->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
-                    ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('s.subcategory_id', $subcategory);
+                    ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('s.subcategory_id', $subcategory);
             });
         }
         if ($city !== '') $query->where('p.city', 'like', '%'.$city.'%');
         if ($priceFrom !== null || $priceTo !== null) {
             $query->whereExists(function ($exists) use ($priceFrom, $priceTo) {
-                $exists->selectRaw('1')->from('executor_services as es')->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)
+                $exists->selectRaw('1')->from('executor_services as es')->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')
                     ->when($priceFrom !== null, fn($w) => $w->where('es.min_price', '>=', $priceFrom))
                     ->when($priceTo !== null, fn($w) => $w->where('es.min_price', '<=', $priceTo));
             });

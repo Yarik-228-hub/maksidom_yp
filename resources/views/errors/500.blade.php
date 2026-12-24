@@ -1,0 +1,3 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>500 — Внутренняя ошибка</title><link rel="stylesheet" href="{{ asset('css/masterdom.css') }}"></head>
+<body><main class="container page"><section class="card" style="max-width:620px;margin:12vh auto;text-align:center;padding:40px 24px"><p class="eyebrow">Ошибка 500</p><h1>Внутренняя ошибка</h1><p class="muted">Что-то пошло не так. Мы уже можем проверить проблему. Попробуйте позже.</p><a class="btn btn-green" href="{{ url('/') }}">Вернуться на главную</a></section></main></body></html>

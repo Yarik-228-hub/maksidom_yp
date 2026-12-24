@@ -74,13 +74,13 @@ class CabinetController extends Controller
         $allServices = DB::table('services as s')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')->join('categories as c', 'c.id', '=', 'sc.category_id')->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->select('s.id', 's.name', 'c.name as category')->orderBy('s.name')->get();
         $portfolio = DB::table('portfolio')->where('executor_id', $user->id)->orderByDesc('created_at')->get();
         $services = DB::table('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
-            ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->where('s.is_active', true)
+            ->where('es.executor_id', $user->id)->where('es.is_deleted', false)
             ->select('es.*','s.name as service_name')->orderBy('es.id')->get();
         $openRequests = DB::table('requests as r')->join('categories as c', 'c.id', '=', 'r.category_id')
             ->where('r.status', 'open')->where('r.is_blocked', false)
             ->whereExists(function ($query) use ($user) {
                 $query->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
-                    ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->whereColumn('sc.category_id', 'r.category_id');
+                    ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->whereColumn('sc.category_id', 'r.category_id');
             })->select('r.*', 'c.name as category')->orderByDesc('r.created_at')->paginate(8);
         $orders = DB::table('requests as r')->join('offers as o', 'o.request_id', '=', 'r.id')->where('o.executor_id', $user->id)->where('o.status', 'accepted')->select('r.*')->orderByDesc('r.created_at')->get();
         $statuses = [
@@ -100,7 +100,6 @@ class CabinetController extends Controller
         abort_unless($profile, 404);
 
         $data = $request->validate([
-            'fio' => ['required','max:150','regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
             'organization' => ['nullable','max:150'],
             'city' => ['required','max:100'],
             'contacts' => ['nullable','max:255'],
@@ -126,7 +125,6 @@ class CabinetController extends Controller
             $photo = $request->file('photo')->store('uploads/profiles', 'public');
         }
 
-        DB::table('users')->where('id', $user->id)->update(['fio' => $data['fio'], 'updated_at' => now()]);
         DB::table('executor_profiles')->where('user_id', $user->id)->update([
             'organization' => $data['organization'] ?? null,
             'city' => $data['city'],
