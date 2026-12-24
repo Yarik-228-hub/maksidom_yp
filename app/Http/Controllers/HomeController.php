@@ -21,7 +21,7 @@ class HomeController extends Controller
                 ->whereColumn('o.executor_id', 'u.id')->where('o.status', 'accepted')->where('q.status', 'completed')
                 ->selectRaw('COUNT(*)'), 'done')
             ->selectSub(DB::table('executor_services as es')->whereColumn('es.executor_id', 'u.id')
-                ->where('es.is_deleted', false)->selectRaw('MIN(es.min_price)'), 'min_price');
+                ->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->selectRaw('MIN(es.min_price)'), 'min_price');
     }
 
     public function index()
@@ -37,7 +37,7 @@ class HomeController extends Controller
                 ->join('services as s', 's.id', '=', 'es.service_id')
                 ->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
                 ->join('executor_profiles as ep', 'ep.user_id', '=', 'es.executor_id')
-                ->whereColumn('sc.category_id', 'c.id')->where('es.is_deleted', false)
+                ->whereColumn('sc.category_id', 'c.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')
                 ->where('ep.moderation_status', 'approved')->selectRaw('COUNT(DISTINCT es.executor_id)'), 'executors')
             ->orderByDesc('done')->orderBy('c.name')->limit(4)->get();
 
@@ -72,11 +72,11 @@ class HomeController extends Controller
             ->join('services as s', 's.id', '=', 'es.service_id')
             ->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
             ->join('categories as c', 'c.id', '=', 'sc.category_id')
-            ->where('es.executor_id', $id)->where('es.is_deleted', false)->where('s.is_active', true)
+            ->where('es.executor_id', $id)->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('s.is_active', true)
             ->select('es.*', 's.name as service_name', 'sc.name as subcategory', 'c.name as category')
             ->orderBy('es.id')->get();
 
-        $portfolio = DB::table('portfolio')->where('executor_id', $id)->orderByDesc('created_at')->get();
+        $portfolio = DB::table('portfolio')->where('executor_id', $id)->where('moderation_status', 'approved')->orderByDesc('created_at')->get();
 
         $reviews = DB::table('reviews as r')
             ->join('users as u', 'u.id', '=', 'r.customer_id')
@@ -133,7 +133,7 @@ class HomeController extends Controller
         if (!$ids) return collect();
         return DB::table('executor_services as es')
             ->join('services as s', 's.id', '=', 'es.service_id')
-            ->whereIn('es.executor_id', $ids)->where('es.is_deleted', false)
+            ->whereIn('es.executor_id', $ids)->where('es.is_deleted', false)->where('es.moderation_status', 'approved')
             ->select('es.executor_id', 's.name')
             ->orderBy('es.id')->get()->groupBy('executor_id');
     }
