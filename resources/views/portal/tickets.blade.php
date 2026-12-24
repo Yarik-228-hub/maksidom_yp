@@ -26,7 +26,7 @@
             @forelse($tickets as $ticket)
                 <div class="ticket-history-row">
                     <a href="{{ route('tickets.show',$ticket->id) }}">{{ $ticket->subject }}</a>
-                    <span class="status">{{ \\App\\Support\\Display::status($ticket->status) }}</span>
+                    <span class="status">{{ \App\Support\Display::status($ticket->status) }}</span>
                 </div>
             @empty
                 <p class="muted">Обращений пока нет.</p>
