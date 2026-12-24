@@ -80,7 +80,7 @@ class CabinetController extends Controller
             ->where('r.status', 'open')->where('r.is_blocked', false)
             ->whereExists(function ($query) use ($user) {
                 $query->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
-                    ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->whereColumn('sc.category_id', 'r.category_id');
+                    ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->whereColumn('sc.category_id', 'r.category_id');
             })->select('r.*', 'c.name as category')->orderByDesc('r.created_at')->paginate(8);
         $orders = DB::table('requests as r')->join('offers as o', 'o.request_id', '=', 'r.id')->where('o.executor_id', $user->id)->where('o.status', 'accepted')->select('r.*')->orderByDesc('r.created_at')->get();
         $statuses = [
