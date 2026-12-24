@@ -137,7 +137,7 @@ class PortalController extends Controller
         $row = DB::table('requests')->where('id', $id)->whereIn('status', ['open', 'choosing'])->where('is_blocked', false)->first();
         abort_unless($row, 404);
         $matching = DB::table('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
-            ->where('es.executor_id', Auth::id())->where('es.is_deleted', false)->where('sc.category_id', $row->category_id)
+            ->where('es.executor_id', Auth::id())->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('sc.category_id', $row->category_id)
             ->when($row->subcategory_id, function ($q) use ($row) { $q->where('s.subcategory_id', $row->subcategory_id); })->exists();
         if (!$matching) return back()->withErrors(['offer' => 'Добавьте подходящую услугу в свой профиль, чтобы откликнуться.']);
         $data = $request->validate(['price' => 'required|numeric|min:1', 'days' => 'required|integer|min:1|max:365', 'description' => 'required|string|min:10', 'comment' => 'nullable|string|max:500']);
