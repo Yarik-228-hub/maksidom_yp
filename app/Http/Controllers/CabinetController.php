@@ -36,6 +36,40 @@ class CabinetController extends Controller
         return view('cabinet.customer', compact('user', 'stats', 'requests'));
     }
 
+    public function updateAccount(Request $request)
+    {
+        $this->checkUser();
+        $user = Auth::user();
+        abort_unless(in_array($user->role, ['customer', 'executor'], true), 403);
+        abort_if($user->is_blocked, 403, 'Аккаунт заблокирован. Изменение данных недоступно.');
+
+        $data = $request->validate([
+            'fio' => ['required', 'max:150', 'regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
+            'phone' => ['required', 'regex:/^[0-9]{10,15}$/'],
+            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'current_password' => ['nullable', 'required_with:new_password'],
+            'new_password' => ['nullable', 'min:6', 'same:new_password_repeat'],
+            'new_password_repeat' => ['nullable', 'required_with:new_password'],
+        ]);
+
+        if (!empty($data['new_password']) && !Hash::check($data['current_password'] ?? '', $user->password_hash)) {
+            return back()->withErrors(['current_password' => 'Текущий пароль указан неверно.'])->withInput();
+        }
+
+        $updates = [
+            'fio' => $data['fio'],
+            'phone' => $data['phone'],
+            'email' => $data['email'],
+            'updated_at' => now(),
+        ];
+        if (!empty($data['new_password'])) {
+            $updates['password_hash'] = Hash::make($data['new_password']);
+        }
+        DB::table('users')->where('id', $user->id)->update($updates);
+
+        return back()->with('success', 'Личные данные аккаунта сохранены.');
+    }
+
     public function updateCustomer(Request $request)
     {
         $this->checkUser('customer');
@@ -43,9 +77,6 @@ class CabinetController extends Controller
         abort_if($user->is_blocked, 403, 'Аккаунт заблокирован. Изменение данных недоступно.');
 
         $data = $request->validate([
-            'fio' => ['required','max:150','regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
-            'phone' => ['required','regex:/^[0-9]{10,15}$/'],
-            'email' => ['required','email','max:150',Rule::unique('users','email')->ignore($user->id)],
             'current_password' => ['nullable','required_with:new_password'],
             'new_password' => ['nullable','min:6','same:new_password_repeat'],
             'new_password_repeat' => ['nullable','required_with:new_password'],
@@ -128,7 +159,6 @@ class CabinetController extends Controller
             $photo = $request->file('photo')->store('uploads/profiles', 'public');
         }
 
-        DB::table('users')->where('id', $user->id)->update(['fio' => $data['fio'], 'phone' => $data['phone'], 'email' => $data['email'], 'updated_at' => now()]);
         DB::table('executor_profiles')->where('user_id', $user->id)->update([
             'organization' => $data['organization'] ?? null,
             'city' => $data['city'],
