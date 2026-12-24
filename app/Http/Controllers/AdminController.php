@@ -8,49 +8,6 @@ use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
-    public function dashboard(Request $request)
-    {
-        $this->checkAdmin();
-        $periods = ['all'=>'Весь период','month'=>'Текущий месяц','3m'=>'Последние 3 месяца','6m'=>'Последние 6 месяцев','year'=>'Текущий год'];
-        $period = array_key_exists($request->query('period','all'), $periods) ? $request->query('period','all') : 'all';
-        $since = match ($period) {
-            'month' => now()->startOfMonth(),
-            '3m' => now()->subMonths(3)->startOfDay(),
-            '6m' => now()->subMonths(6)->startOfDay(),
-            'year' => now()->startOfYear(),
-            default => null,
-        };
-
-        $userQuery = DB::table('users');
-        if ($since) $userQuery->where('created_at', '>=', $since);
-        $customers = (clone $userQuery)->where('role','customer')->count();
-        $executors = (clone $userQuery)->where('role','executor')->count();
-        $approved = DB::table('executor_profiles')->join('users','users.id','=','executor_profiles.user_id')
-            ->where('moderation_status','approved')->when($since, fn($q) => $q->where('users.created_at','>=',$since))->count();
-
-        $requestQuery = DB::table('requests')->when($since, fn($q) => $q->where('created_at','>=',$since));
-        $byStatus = (clone $requestQuery)->select('status', DB::raw('COUNT(*) as n'))->groupBy('status')->pluck('n','status');
-        $avgRating = DB::table('reviews')->where('is_hidden', false)->when($since, fn($q) => $q->where('created_at','>=',$since))->avg('rating');
-        $popular = DB::table('categories as c')->leftJoin('requests as r', function ($join) use ($since) {
-                $join->on('r.category_id','=','c.id')->where('r.status','=','completed');
-                if ($since) $join->where('r.created_at','>=',$since);
-            })->select('c.name', DB::raw('COUNT(r.id) as n'))->groupBy('c.id','c.name')
-            ->orderByDesc('n')->orderBy('c.name')->limit(6)->get();
-
-        $cards = [
-            'Заказчиков' => $customers,
-            'Исполнителей' => $executors,
-            'Прошли модерацию' => $approved,
-            'Создано заявок' => $byStatus->sum(),
-            'Открытых заявок' => $byStatus['open'] ?? 0,
-            'Активных заказов' => ($byStatus['choosing'] ?? 0) + ($byStatus['in_progress'] ?? 0) + ($byStatus['review'] ?? 0),
-            'Завершённых заказов' => $byStatus['completed'] ?? 0,
-            'Отменённых заказов' => $byStatus['cancelled'] ?? 0,
-            'Средний рейтинг' => $avgRating === null ? '—' : number_format((float)$avgRating, 2),
-        ];
-        return view('admin.dashboard', compact('periods','period','cards','byStatus','popular'));
-    }
-
     public function moderation()
     {
         $this->checkAdmin();
