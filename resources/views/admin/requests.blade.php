@@ -17,7 +17,7 @@
 <div class="table-wrap card"><table class="table">
     <tr><th>ID</th><th>Название</th><th>Заказчик</th><th>Категория</th><th>Город</th><th>Статус</th><th>Дата</th><th></th></tr>
     @foreach($requests as $item)
-        <tr><td>{{ $item->id }}</td><td><a href="{{ route('requests.show',$item->id) }}"><b>{{ $item->title }}</b></a></td><td>{{ $item->customer_name }}</td><td>{{ $item->category }}</td><td>{{ $item->city }}</td><td><span class="status status-{{ $item->status }}">{{ $item->status }}</span></td><td>{{ \Carbon\Carbon::parse($item->created_at)->format('d.m.Y') }}</td>
+        <tr><td>{{ $item->id }}</td><td><a href="{{ route('requests.show',$item->id) }}"><b>{{ $item->title }}</b></a></td><td>{{ $item->customer_name }}</td><td>{{ $item->category }}</td><td>{{ $item->city }}</td><td><span class="status status-{{ $item->status }}">{{ \App\Support\Display::status($item->status) }}</span></td><td>{{ \Carbon\Carbon::parse($item->created_at)->format('d.m.Y') }}</td>
         <td><form method="post" action="{{ route('admin.requests.toggle',$item->id) }}">@csrf<button class="btn btn-sm {{ $item->is_blocked ? 'btn-green':'btn-light' }}">{{ $item->is_blocked ? 'Разблокировать':'Блокировать' }}</button></form></td></tr>
     @endforeach
 </table></div>
