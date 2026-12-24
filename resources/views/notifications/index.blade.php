@@ -11,11 +11,11 @@
             @if(!$item->is_read)
                 <form method="post" action="{{ route('notifications.read',$item->id) }}">@csrf
                     <button type="submit" class="notification-open" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;width:100%">
-                        <b>{{ $item->text }}</b><small class="muted">{{ \\Carbon\\Carbon::parse($item->created_at)->format('d.m.Y H:i') }}</small>
+                        <b>{{ $item->text }}</b><small class="muted">{{ \Carbon\Carbon::parse($item->created_at)->format('d.m.Y H:i') }}</small>
                         <span class="status">Открыть и отметить прочитанным</span>
                     </button>
                 </form>
-            @else<div><b>{{ $item->text }}</b><small class="muted">{{ \\Carbon\\Carbon::parse($item->created_at)->format('d.m.Y H:i') }}</small><span class="status">Прочитано</span></div>@endif
+            @else<div><b>{{ $item->text }}</b><small class="muted">{{ \Carbon\Carbon::parse($item->created_at)->format('d.m.Y H:i') }}</small><span class="status">Прочитано</span></div>@endif
         </div>
     @empty<p class="muted">Уведомлений пока нет.</p>@endforelse
 </div>
