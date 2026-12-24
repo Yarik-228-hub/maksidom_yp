@@ -9,7 +9,7 @@
         <p class="muted">Логин: <b class="ink">{{ $user->login }}</b> · Роль: <b class="ink">{{ ['customer'=>'Заказчик','executor'=>'Исполнитель','admin'=>'Администратор'][$user->role] }}</b></p>
         <label>ФИО<input type="text" name="fio" value="{{ old('fio',$user->fio) }}" required></label>
         <label>Телефон<input type="text" name="phone" value="{{ old('phone',$user->phone) }}" required></label>
-        <label>Email<input type="email" name="email" value="{{ old('email',$user->email) }}" required></label>
+        <label>Электронная почта<input type="email" name="email" value="{{ old('email',$user->email) }}" required></label>
         <button class="btn btn-green">Сохранить</button>
     </form>
     <div class="card">
