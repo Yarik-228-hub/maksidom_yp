@@ -394,7 +394,7 @@ class PortalController extends Controller
         $photo = $request->hasFile('photo') ? $request->file('photo')->store('uploads/services', 'public') : null;
         unset($data['photo']);
         DB::table('executor_services')->insert($data + [
-            'executor_id' => Auth::id(), 'photo' => $photo, 'is_deleted' => false, 'created_at' => now(),
+            'executor_id' => Auth::id(), 'photo' => $photo, 'is_deleted' => false, 'moderation_status' => 'pending', 'created_at' => now(),
         ]);
         return back()->with('success', 'Услуга добавлена в профиль.');
     }
@@ -423,7 +423,7 @@ class PortalController extends Controller
         } else {
             unset($data['photo']);
         }
-        DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->update($data);
+        DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->update($data + ['moderation_status' => 'pending', 'moderation_comment' => null]);
         return back()->with('success', 'Услуга обновлена.');
     }
 
@@ -445,7 +445,7 @@ class PortalController extends Controller
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
         $photo = $request->file('photo')->store('uploads/portfolio', 'public');
-        DB::table('portfolio')->insert(['executor_id' => Auth::id(), 'title' => $data['title'], 'photo' => $photo, 'created_at' => now()]);
+        DB::table('portfolio')->insert(['executor_id' => Auth::id(), 'title' => $data['title'], 'photo' => $photo, 'moderation_status' => 'pending', 'created_at' => now()]);
         return back()->with('success', 'Работа добавлена в портфолио.');
     }
 
@@ -462,7 +462,7 @@ class PortalController extends Controller
             if ($item->photo) Storage::disk('public')->delete($item->photo);
             $data['photo'] = $request->file('photo')->store('uploads/portfolio', 'public');
         }
-        DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->update($data);
+        DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->update($data + ['moderation_status' => 'pending', 'moderation_comment' => null]);
         return back()->with('success', 'Работа в портфолио обновлена.');
     }
 
