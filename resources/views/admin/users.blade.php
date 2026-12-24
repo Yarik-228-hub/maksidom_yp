@@ -12,7 +12,7 @@
     <button class="btn btn-green">Найти</button>
 </form>
 <div class="table-wrap card"><table class="table">
-    <tr><th>ID</th><th>ФИО</th><th>Логин</th><th>Роль</th><th>Email</th><th>Статус</th><th></th></tr>
+    <tr><th>№</th><th>ФИО</th><th>Логин</th><th>Роль</th><th>Электронная почта</th><th>Статус</th><th></th></tr>
     @foreach($users as $user)
         <tr><td>{{ $user->id }}</td><td><b>{{ $user->fio }}</b></td><td>{{ $user->login }}</td><td>{{ ['customer'=>'Заказчик','executor'=>'Исполнитель','admin'=>'Администратор'][$user->role] }}</td><td>{{ $user->email }}</td>
         <td><span class="status {{ $user->is_blocked ? 'status-blocked' : 'status-approved' }}">{{ $user->is_blocked ? 'Заблокирован' : 'Активен' }}</span></td>
