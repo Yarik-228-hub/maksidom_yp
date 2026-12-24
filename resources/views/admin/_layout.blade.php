@@ -8,6 +8,7 @@
         <nav>
             <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Статистика</a>
             <a class="{{ request()->routeIs('admin.moderation') ? 'active' : '' }}" href="{{ route('admin.moderation') }}">Модерация исполнителей</a>
+            <a class="{{ request()->routeIs('admin.content-moderation*') ? 'active' : '' }}" href="{{ route('admin.content-moderation') }}">Модерация услуг и портфолио</a>
             <a class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}">Пользователи</a>
             <a class="{{ request()->routeIs('admin.requests') ? 'active' : '' }}" href="{{ route('admin.requests') }}">Заявки</a>
             <a class="{{ request()->routeIs('admin.categories') ? 'active' : '' }}" href="{{ route('admin.categories') }}">Категории</a>
