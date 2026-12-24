@@ -9,7 +9,7 @@
 composer install
 copy .env.example .env   # Windows; в Linux: cp .env.example .env
 php artisan key:generate
-php artisan migrate:fresh --seed
+php artisan migrate --seed
 php artisan storage:link
 php artisan serve
 ```
@@ -35,4 +35,4 @@ php artisan serve
 ## Структура
 Проект сохраняет структуру Laravel: `app`, `bootstrap`, `config`, `database`, `public`, `resources`, `routes`, `storage`, `tests`. Код контроллеров и маршрутов написан максимально прямолинейно, без собственного middleware для ролей. Проверки ролей находятся непосредственно в методах контроллеров.
 
-Для повторного заполнения базы данных используйте `php artisan migrate:fresh --seed`. Эта команда удалит текущие данные и создаст демонстрационные записи заново.
+Для применения новых миграций в существующем проекте используйте `php artisan migrate`. Не запускайте `php artisan migrate:fresh` на базе с пользовательскими данными: команда удаляет все таблицы и данные. Для пустой учебной базы демонстрационные данные можно загрузить командой `php artisan db:seed`.
