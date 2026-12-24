@@ -7,6 +7,9 @@
             <a class="{{ request()->routeIs('executors*') ? 'active' : '' }}" href="{{ route('executors') }}">Исполнители</a>
             <a class="{{ request()->routeIs('how') ? 'active' : '' }}" href="{{ route('how') }}">Как это работает</a>
             <a class="{{ request()->routeIs('contacts') ? 'active' : '' }}" href="{{ route('contacts') }}">Контакты</a>
+            @auth
+                <a class="{{ request()->routeIs('tickets.*') ? 'active' : '' }}" href="{{ route('tickets.index') }}">Поддержка</a>
+            @endauth
         </nav>
         <div class="top-actions">
             @auth
