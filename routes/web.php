@@ -60,7 +60,10 @@ Route::get('/notifications', [NotificationController::class, 'index'])->name('no
 Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
 Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id')->name('notifications.read');
 
-Route::get('/admin', fn () => redirect()->route('admin.moderation'))->name('admin.dashboard');
+Route::get('/admin', function () {
+    abort_unless(auth()->check() && auth()->user()->role === 'admin', 403);
+    return redirect()->route('admin.moderation');
+})->name('admin.dashboard');
 Route::get('/admin/moderation', [AdminController::class, 'moderation'])->name('admin.moderation');
 Route::get('/admin/content-moderation', [AdminController::class, 'contentModeration'])->name('admin.content-moderation');
 Route::post('/admin/content-moderation/{type}/{id}', [AdminController::class, 'updateContentModeration'])->whereNumber('id')->name('admin.content-moderation.update');
