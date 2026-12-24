@@ -336,7 +336,7 @@ class AdminController extends Controller
     {
         $this->checkAdmin();
         $ticket = DB::table('tickets as t')->join('users as u', 'u.id', '=', 't.user_id')
-            ->where('t.id', $id)->select('t.*', 'u.fio')->first();
+            ->where('t.id', $id)->select('t.*', 'u.fio', 'u.phone', 'u.email')->first();
         abort_unless($ticket, 404);
         $messages = DB::table('ticket_messages as m')->join('users as u', 'u.id', '=', 'm.user_id')
             ->where('m.ticket_id', $id)->select('m.*', 'u.fio', 'u.role')->orderBy('m.id')->get();
