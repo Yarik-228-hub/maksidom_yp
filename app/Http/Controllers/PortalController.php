@@ -11,9 +11,7 @@ class PortalController extends Controller
 {
     private function notice(int $userId, string $text): void
     {
-        DB::table('notifications')->insert([
-            'user_id' => $userId, 'text' => $text, 'is_read' => false, 'created_at' => now()
-        ]);
+        // Уведомления отключены в проекте.
     }
 
     public function createRequest()
