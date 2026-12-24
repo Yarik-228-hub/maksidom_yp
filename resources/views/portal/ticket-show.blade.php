@@ -5,14 +5,14 @@
     <div class="breadcrumbs"><a href="{{ route('tickets.index') }}">Мои обращения</a> / Обращение №{{ $ticket->id }}</div>
     <div class="page-head ticket-conversation-head">
         <div><div class="eyebrow">Обращение №{{ $ticket->id }}</div><h1>{{ $ticket->subject }}</h1></div>
-        <span class="status">{{ \\App\\Support\\Display::status($ticket->status) }}</span>
+        <span class="status">{{ \App\Support\Display::status($ticket->status) }}</span>
     </div>
     <section class="card ticket-messages">
         @foreach($messages as $m)
             <article class="ticket-message">
                 <div class="ticket-message-head">
                     <b>{{ collect(preg_split('/\\s+/u', trim($m->fio)))->take(2)->implode(' ') }}</b>
-                    <small class="muted">{{ \\Carbon\\Carbon::parse($m->created_at)->format('d.m.Y H:i') }}</small>
+                    <small class="muted">{{ \Carbon\Carbon::parse($m->created_at)->format('d.m.Y H:i') }}</small>
                 </div>
                 <p>{{ $m->message }}</p>
             </article>
