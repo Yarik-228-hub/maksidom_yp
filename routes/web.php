@@ -57,9 +57,6 @@ Route::post('/cabinet/tickets', [PortalController::class, 'storeTicket'])->name(
 Route::get('/cabinet/tickets/{id}', [PortalController::class, 'showTicket'])->whereNumber('id')->name('tickets.show');
 Route::post('/cabinet/tickets/{id}', [PortalController::class, 'replyTicket'])->whereNumber('id')->name('tickets.reply');
 
-Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
-Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
-Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])->whereNumber('id')->name('notifications.read');
 
 Route::get('/admin', function () {
     abort_unless(auth()->check() && auth()->user()->role === 'admin', 403);
