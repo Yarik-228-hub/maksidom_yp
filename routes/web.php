@@ -24,6 +24,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::get('/cabinet', [CabinetController::class, 'index'])->name('cabinet');
 Route::get('/cabinet/customer', [CabinetController::class, 'customer'])->name('cabinet.customer');
+Route::post('/cabinet/account', [CabinetController::class, 'updateAccount'])->name('cabinet.account.update');
 Route::post('/cabinet/customer', [CabinetController::class, 'updateCustomer'])->name('cabinet.customer.update');
 Route::get('/cabinet/executor', [CabinetController::class, 'executor'])->name('cabinet.executor');
 Route::post('/cabinet/executor', [CabinetController::class, 'updateExecutor'])->name('cabinet.executor.update');
