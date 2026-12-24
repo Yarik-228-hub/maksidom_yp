@@ -64,7 +64,7 @@ class CatalogController extends Controller
                     ->orWhere('p.organization', 'like', $like)
                     ->orWhereExists(function ($exists) use ($like) {
                         $exists->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
-                            ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)
+                            ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')
                             ->where(function ($w) use ($like) { $w->where('s.name', 'like', $like)->orWhere('es.description', 'like', $like); });
                     });
             });
@@ -74,7 +74,7 @@ class CatalogController extends Controller
                 $sub->where('p.main_category_id', $category)->orWhereExists(function ($exists) use ($category) {
                     $exists->selectRaw('1')->from('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
                         ->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
-                        ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('sc.category_id', $category);
+                        ->whereColumn('es.executor_id', 'u.id')->where('es.is_deleted', false)->where('es.moderation_status', 'approved')->where('sc.category_id', $category);
                 });
             });
         }
