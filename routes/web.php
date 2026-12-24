@@ -43,9 +43,14 @@ Route::post('/cabinet/stages/{id}', [PortalController::class, 'updateStage'])->w
 Route::post('/cabinet/stages/{id}/decision', [PortalController::class, 'reviewStage'])->whereNumber('id')->name('stages.decision');
 Route::post('/cabinet/requests/{id}/send-review', [PortalController::class, 'sendOrderForReview'])->whereNumber('id')->name('orders.review');
 Route::post('/cabinet/requests/{id}/complete', [PortalController::class, 'completeOrder'])->whereNumber('id')->name('orders.complete');
+Route::post('/cabinet/requests/{id}/return', [PortalController::class, 'returnOrder'])->whereNumber('id')->name('orders.return');
 Route::post('/cabinet/requests/{id}/review', [PortalController::class, 'storeReview'])->whereNumber('id')->name('reviews.store');
 Route::post('/cabinet/executor/services', [PortalController::class, 'storeExecutorService'])->name('executor.services.store');
+Route::post('/cabinet/executor/services/{id}', [PortalController::class, 'updateExecutorService'])->whereNumber('id')->name('executor.services.update');
+Route::post('/cabinet/executor/services/{id}/delete', [PortalController::class, 'deleteExecutorService'])->whereNumber('id')->name('executor.services.delete');
 Route::post('/cabinet/executor/portfolio', [PortalController::class, 'storePortfolio'])->name('executor.portfolio.store');
+Route::post('/cabinet/executor/portfolio/{id}', [PortalController::class, 'updatePortfolio'])->whereNumber('id')->name('executor.portfolio.update');
+Route::post('/cabinet/executor/portfolio/{id}/delete', [PortalController::class, 'deletePortfolio'])->whereNumber('id')->name('executor.portfolio.delete');
 Route::get('/cabinet/tickets', [PortalController::class, 'tickets'])->name('tickets.index');
 Route::post('/cabinet/tickets', [PortalController::class, 'storeTicket'])->name('tickets.store');
 Route::get('/cabinet/tickets/{id}', [PortalController::class, 'showTicket'])->whereNumber('id')->name('tickets.show');
