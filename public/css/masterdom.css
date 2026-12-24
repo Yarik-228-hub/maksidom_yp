@@ -326,3 +326,71 @@ input[type=text], input[type=email], input[type=password], input[type=number], i
     .card { padding: 18px; }
     .ex-body { padding: 0 18px 18px; }
 }
+
+
+/* Минималистичный слой оформления */
+:root {
+    --bg: #f7f8f7;
+    --line: #e7eae8;
+    --green: #315f63;
+    --green-d: #254b4e;
+    --green-l: #edf3f1;
+    --ink: #202a2a;
+    --muted: #788381;
+    --amber: #9a7952;
+    --r: 10px;
+    --shadow: none;
+}
+body { background: #fff; color: var(--ink); }
+.top { background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); }
+.top-in { min-height: 62px; }
+.logo { font-size: 21px; font-weight: 750; }
+.logo-ico { width: 32px; height: 32px; border-radius: 8px; }
+.menu { gap: 20px; }
+.menu a { color: #596563; font-weight: 600; }
+.menu a.active, .menu a:hover { color: var(--green); }
+.page { padding-top: 24px; padding-bottom: 48px; }
+h1 { font-size: clamp(26px, 3.4vw, 38px); font-weight: 750; letter-spacing: -.035em; }
+h2 { font-size: clamp(21px, 2.5vw, 26px); font-weight: 700; }
+h3 { font-size: 17px; font-weight: 700; }
+.eyebrow { letter-spacing: .08em; font-weight: 700; }
+.lead { font-size: 16px; }
+.card, .step-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: none; }
+.card { padding: 20px; }
+.grid { gap: 14px; }
+.block { margin-top: 32px; }
+.hero { background: #f1f5f3; border: 1px solid #e8eeeb; border-radius: 12px; padding: 38px; }
+.hero::before, .hero::after { display: none !important; }
+.search-box { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; box-shadow: none; }
+.btn { border-radius: 8px; box-shadow: none !important; font-weight: 650; }
+.btn-green { background: var(--green); }
+.btn-green:hover { background: var(--green-d); }
+.btn-light { background: #fff; border-color: var(--line); color: var(--ink); }
+.btn-danger { border-color: #ead9d7; }
+.cat-icon { background: #f0f4f2; border-radius: 9px; }
+.cat-card:hover, .ex-card:hover { transform: none !important; box-shadow: none !important; }
+.ex-card { border: 1px solid var(--line); }
+.ex-cover { height: 72px; }
+.tag { background: #f3f5f4; color: #56615f; border-radius: 6px; font-weight: 600; }
+.status { border-radius: 6px; font-weight: 650; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=file], select, textarea {
+    border: 1px solid #dfe5e2; border-radius: 8px; padding: 11px 12px; background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid rgba(49,95,99,.13); border-color: var(--green); }
+.avatar, .avatar.lg, .avatar.xl { border-radius: 10px; }
+.c0, .c1, .c2, .c3 { background: #eef2ef; }
+.portfolio-card, .portfolio-item, .map-placeholder { border-radius: 10px; background: #f0f4f2; }
+.admin-side { background: #fff; border-right: 1px solid var(--line); }
+.admin-side nav a { border-radius: 7px; font-weight: 600; }
+.admin-side nav a.active { background: #f0f4f2; color: var(--green-d); }
+.tabs a { background: #fff; border-radius: 7px; }
+.tabs a.active { background: var(--green); }
+.table th { font-weight: 700; }
+.alert { border-radius: 8px; }
+.footer { background: #263b3b; padding: 28px 0; }
+@media (max-width: 700px) {
+    .hero { padding: 26px 18px; border-radius: 10px; }
+    .card { padding: 16px; }
+    .page { padding-top: 18px; }
+    .logo { font-size: 19px; }
+}
