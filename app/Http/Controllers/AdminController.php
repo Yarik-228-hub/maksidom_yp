@@ -286,6 +286,55 @@ class AdminController extends Controller
         return back()->with('success','Статус вида услуги изменён.');
     }
 
+    public function contentModeration()
+    {
+        $this->checkAdmin();
+        $services = DB::table('executor_services as es')
+            ->join('users as u', 'u.id', '=', 'es.executor_id')
+            ->join('services as s', 's.id', '=', 'es.service_id')
+            ->where('es.moderation_status', 'pending')->where('es.is_deleted', false)
+            ->select('es.id', 'es.description', 'es.min_price', 'es.unit', 'es.photo', 'u.fio', 's.name as service_name')
+            ->orderBy('es.id')->paginate(10, ['*'], 'services_page');
+        $portfolio = DB::table('portfolio as p')
+            ->join('users as u', 'u.id', '=', 'p.executor_id')
+            ->where('p.moderation_status', 'pending')
+            ->select('p.id', 'p.title', 'p.photo', 'u.fio')
+            ->orderBy('p.id')->paginate(10, ['*'], 'portfolio_page');
+        return view('admin.content-moderation', compact('services', 'portfolio'));
+    }
+
+    public function updateContentModeration(Request $request, string $type, int $id)
+    {
+        $this->checkAdmin();
+        abort_unless(in_array($type, ['service', 'portfolio'], true), 404);
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['approved', 'rejected'])],
+            'moderation_comment' => ['required_if:status,rejected', 'nullable', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $table = $type === 'service' ? 'executor_services' : 'portfolio';
+        $item = DB::table($table)->where('id', $id)->first();
+        abort_unless($item, 404);
+        if ($type === 'service' && $item->is_deleted) abort(404);
+
+        DB::transaction(function () use ($table, $item, $data, $type, $id) {
+            DB::table($table)->where('id', $id)->update([
+                'moderation_status' => $data['status'],
+                'moderation_comment' => $data['status'] === 'rejected' ? $data['moderation_comment'] : null,
+            ]);
+            $label = $type === 'service' ? 'Услуга' : 'Работа портфолио';
+            $message = $data['status'] === 'approved'
+                ? $label.' одобрена модератором и опубликована.'
+                : $label.' отклонена модератором: '.$data['moderation_comment'];
+            DB::table('notifications')->insert([
+                'user_id' => $item->executor_id, 'text' => $message,
+                'is_read' => false, 'created_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Решение по материалу сохранено.');
+    }
+
     public function feedback()
     {
         $this->checkAdmin();
