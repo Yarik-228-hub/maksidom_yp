@@ -280,3 +280,49 @@ label.check input{width:auto;margin:0}
 @media(max-width:600px){.offer-row{flex-direction:column}.offer-price{align-items:flex-start}.page-head{align-items:flex-start}.service-card .price-row{align-items:flex-start;flex-direction:column}}
 
 .stage-photo{display:block;width:150px;max-height:120px;object-fit:cover;border-radius:12px;margin:10px 0}
+
+
+/* Спокойная визуальная система: меньше декора, больше ясности */
+:root {
+    --r: 14px;
+    --shadow: 0 2px 10px rgba(32,45,56,.045);
+}
+.top-in { min-height: 66px; gap: 20px; }
+.logo { font-size: 24px; gap: 8px; }
+.logo-ico { width: 36px; height: 36px; border-radius: 10px; }
+.menu { gap: 22px; }
+.menu a { font-size: 14px; }
+.btn { border-radius: 10px; padding: 10px 17px; transition: background-color .15s, border-color .15s, color .15s; }
+.btn-green { box-shadow: none; }
+.btn-light { background: transparent; }
+.card { border: 1px solid var(--line); box-shadow: none; border-radius: var(--r); padding: 22px; }
+.grid { gap: 16px; }
+.block { margin-top: 36px; }
+.block-head { margin-bottom: 16px; }
+.hero { border-radius: 22px; padding: 44px 40px; }
+.hero::after { display: none; }
+.search-box { border: 1px solid rgba(40,104,117,.12); border-radius: 14px; box-shadow: none; padding: 16px; }
+.cat-card:hover, .ex-card:hover { transform: none; border-color: #cbd9d8; }
+.cat-icon { width: 42px; height: 42px; border-radius: 11px; margin-bottom: 13px; }
+.ex-cover { height: 88px; }
+.ex-body { padding: 0 20px 20px; }
+.cover-avatar { border-radius: 14px; }
+.tag { border-radius: 8px; padding: 4px 10px; }
+input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=file], select, textarea {
+    border-radius: 10px;
+}
+.alert { border-radius: 10px; }
+.filters { border-color: var(--line); }
+.status { padding: 4px 10px; }
+.admin-side { box-shadow: none; }
+.admin-side nav a { border-radius: 9px; }
+.tabs a { border-radius: 9px; }
+.step-card { border: 1px solid var(--line); border-radius: 14px; box-shadow: none; }
+.portfolio-card { border-radius: 12px; }
+.footer { padding: 32px 0; }
+@media(max-width:700px) {
+    .top-in { min-height: 60px; }
+    .hero { padding: 30px 22px; border-radius: 16px; }
+    .card { padding: 18px; }
+    .ex-body { padding: 0 18px 18px; }
+}
