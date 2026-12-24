@@ -208,7 +208,7 @@ class PortalController extends Controller
             ->join('requests as r', 'r.id', '=', 's.request_id')
             ->where('s.id', $id)->where('o.executor_id', Auth::id())
             ->where('o.status', 'accepted')->where('r.status', 'in_progress')
-            ->where('s.status', 'planned')->select('s.*', 'r.customer_id')->first();
+            ->where('s.status', 'planned')->select('s.*', 'r.customer_id', 'o.price as offer_price')->first();
         abort_unless($stage, 404);
 
         $data = $request->validate([
@@ -220,8 +220,15 @@ class PortalController extends Controller
             'result_photo' => ['required_if:status,submitted', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
+        if (isset($data['price'])) {
+            $otherStages = DB::table('order_stages')->where('request_id', $stage->request_id)->where('id', '!=', $id)->sum('price');
+            if ($otherStages + $data['price'] > $stage->offer_price) {
+                return back()->withErrors(['price' => 'Сумма этапов не должна превышать цену принятого предложения.'])->withInput();
+            }
+        }
         if ($request->hasFile('result_photo')) {
             $newPhoto = $request->file('result_photo')->store('uploads/stages', 'public');
+            if ($stage->result_photo) Storage::disk('public')->delete($stage->result_photo);
         } else {
             $newPhoto = $stage->result_photo;
         }
@@ -344,7 +351,7 @@ class PortalController extends Controller
             $stages = DB::table('order_stages')->where('request_id', $id)->where('status', 'done')->get();
             foreach ($stages as $stage) {
                 DB::table('order_stages')->where('id', $stage->id)->update([
-                    'status' => 'planned', 'return_reason' => $data['return_reason'],
+                    'status' => 'planned', 'return_reason' => $data['return_reason'], 'actual_date' => null,
                 ]);
                 DB::table('status_history')->insert([
                     'request_id' => $id, 'old_status' => 'done', 'new_status' => 'planned',
