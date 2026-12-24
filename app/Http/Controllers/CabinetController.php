@@ -74,7 +74,7 @@ class CabinetController extends Controller
         $allServices = DB::table('services as s')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')->join('categories as c', 'c.id', '=', 'sc.category_id')->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->select('s.id', 's.name', 'c.name as category')->orderBy('s.name')->get();
         $portfolio = DB::table('portfolio')->where('executor_id', $user->id)->orderByDesc('created_at')->get();
         $services = DB::table('executor_services as es')->join('services as s', 's.id', '=', 'es.service_id')
-            ->where('es.executor_id', $user->id)->where('es.is_deleted', false)->where('s.is_active', true)
+            ->where('es.executor_id', $user->id)->where('es.is_deleted', false)
             ->select('es.*','s.name as service_name')->orderBy('es.id')->get();
         $openRequests = DB::table('requests as r')->join('categories as c', 'c.id', '=', 'r.category_id')
             ->where('r.status', 'open')->where('r.is_blocked', false)
