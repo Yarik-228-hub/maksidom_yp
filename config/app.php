@@ -78,11 +78,11 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'ru'),
+    'locale' => 'ru',
 
-    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'ru'),
+    'fallback_locale' => 'ru',
 
-    'faker_locale' => env('APP_FAKER_LOCALE', 'ru_RU'),
+    'faker_locale' => 'ru_RU',
 
     /*
     |--------------------------------------------------------------------------
