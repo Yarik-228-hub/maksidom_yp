@@ -77,6 +77,9 @@ class CabinetController extends Controller
         abort_if($user->is_blocked, 403, 'Аккаунт заблокирован. Изменение данных недоступно.');
 
         $data = $request->validate([
+            'fio' => ['required','max:150','regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
+            'phone' => ['required','regex:/^[0-9]{10,15}$/'],
+            'email' => ['required','email','max:150',Rule::unique('users','email')->ignore($user->id)],
             'current_password' => ['nullable','required_with:new_password'],
             'new_password' => ['nullable','min:6','same:new_password_repeat'],
             'new_password_repeat' => ['nullable','required_with:new_password'],
@@ -131,9 +134,6 @@ class CabinetController extends Controller
         abort_unless($profile, 404);
 
         $data = $request->validate([
-            'fio' => ['required','max:150','regex:/^[А-Яа-яЁё\\s\\-]+$/u'],
-            'phone' => ['required','regex:/^[0-9]{10,15}$/'],
-            'email' => ['required','email','max:150',Rule::unique('users','email')->ignore($user->id)],
             'organization' => ['nullable','max:150'],
             'city' => ['required','max:100'],
             'contacts' => ['nullable','max:255'],
