@@ -12,6 +12,7 @@ class AdminController extends Controller
     {
         $this->checkAdmin();
         $executors = DB::table('executor_profiles as p')->join('users as u','u.id','=','p.user_id')
+            ->where('p.moderation_status', 'pending')
             ->select('u.id','u.fio','u.login','u.email','u.phone','u.is_blocked','p.*')
             ->orderByRaw("CASE p.moderation_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END")
             ->orderBy('u.created_at')->paginate(15);
