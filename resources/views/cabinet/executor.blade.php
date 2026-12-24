@@ -2,7 +2,7 @@
 @section('title','Кабинет исполнителя')
 @section('content')
 <div class="breadcrumbs"><a href="{{ route('home') }}">Главная</a> / Личный кабинет</div>
-<div class="page-head"><div><div class="eyebrow">Личный кабинет исполнителя</div><h1>Здравствуйте, {{ explode(' ',$user->fio)[0] }}</h1><p class="muted">Заполняйте профиль, добавляйте услуги и отвечайте на заявки.</p></div><div class="top-actions"><a class="btn btn-light" href="{{ route('notifications') }}">Уведомления</a><a class="btn btn-green" href="{{ route('tickets.index') }}">Написать обращение</a></div></div>
+<div class="page-head"><div><div class="eyebrow">Личный кабинет исполнителя</div><h1>Здравствуйте, {{ collect(preg_split('/\s+/u', trim($user->fio)))->take(2)->implode(' ') }}</h1><p class="muted">Заполняйте профиль, добавляйте услуги и отвечайте на заявки.</p></div><div class="top-actions"><a class="btn btn-green" href="{{ route('tickets.index') }}">Написать обращение</a></div></div>
 <div class="card status-card"><div><div class="muted">Статус профиля</div><span class="status status-{{ $profile->moderation_status }}">{{ $statuses[$profile->moderation_status] ?? $profile->moderation_status }}</span></div><div class="muted">{{ $profile->moderation_comment ?: 'После одобрения профиль и услуги будут доступны заказчикам.' }}</div></div>
 <form class="card form-card" method="post" action="{{ route('cabinet.account.update') }}">@csrf
 <h2>Личные данные аккаунта</h2>
