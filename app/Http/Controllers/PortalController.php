@@ -203,71 +203,164 @@ class PortalController extends Controller
     public function updateStage(Request $request, int $id)
     {
         $this->checkUser('executor');
-        $stage = DB::table('order_stages as s')->join('offers as o', 'o.request_id', '=', 's.request_id')->join('requests as r', 'r.id', '=', 's.request_id')->where('s.id', $id)->where('o.executor_id', Auth::id())->where('o.status', 'accepted')->where('r.status', 'in_progress')->select('s.*')->first();
+        $stage = DB::table('order_stages as s')
+            ->join('offers as o', 'o.request_id', '=', 's.request_id')
+            ->join('requests as r', 'r.id', '=', 's.request_id')
+            ->where('s.id', $id)->where('o.executor_id', Auth::id())
+            ->where('o.status', 'accepted')->where('r.status', 'in_progress')
+            ->where('s.status', 'planned')->select('s.*', 'r.customer_id')->first();
         abort_unless($stage, 404);
-        $data = $request->validate(['planned_date' => 'required|date', 'status' => ['required', Rule::in(['planned', 'submitted'])], 'return_reason' => 'nullable|string|max:500', 'result_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120']);
-        $photo = $stage->result_photo;
-        if ($request->hasFile('result_photo')) $photo = $request->file('result_photo')->store('uploads/stages', 'public');
-        DB::table('order_stages')->where('id', $id)->update(['planned_date' => $data['planned_date'], 'status' => $data['status'], 'return_reason' => $data['return_reason'] ?? null, 'result_photo' => $photo, 'actual_date' => $data['status'] === 'submitted' ? now()->toDateString() : $stage->actual_date]);
-        DB::table('status_history')->insert(['request_id' => $stage->request_id, 'old_status' => $stage->status, 'new_status' => $data['status'], 'changed_by' => Auth::id(), 'comment' => 'Изменён этап: '.$stage->title, 'created_at' => now()]);
-        $customer = DB::table('requests')->where('id', $stage->request_id)->value('customer_id');
-        $this->notice($customer, 'Исполнитель обновил этап «'.$stage->title.'».');
-        return back()->with('success', 'Этап обновлён.');
+
+        $data = $request->validate([
+            'title' => ['sometimes', 'required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'planned_date' => ['required', 'date'],
+            'price' => ['sometimes', 'required', 'numeric', 'min:0.01'],
+            'status' => ['required', Rule::in(['planned', 'submitted'])],
+            'result_photo' => ['required_if:status,submitted', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        if ($request->hasFile('result_photo')) {
+            $newPhoto = $request->file('result_photo')->store('uploads/stages', 'public');
+        } else {
+            $newPhoto = $stage->result_photo;
+        }
+        if ($data['status'] === 'submitted' && !$newPhoto) {
+            return back()->withErrors(['result_photo' => 'Добавьте фотографию результата перед отправкой этапа.'])->withInput();
+        }
+
+        DB::transaction(function () use ($data, $stage, $id, $newPhoto) {
+            $query = DB::table('order_stages')->where('id', $id)->where('status', 'planned');
+            $updates = [
+                'planned_date' => $data['planned_date'],
+                'status' => $data['status'],
+                'result_photo' => $newPhoto,
+                'return_reason' => null,
+                'actual_date' => $data['status'] === 'submitted' ? now()->toDateString() : null,
+            ];
+            foreach (['title', 'description', 'price'] as $field) {
+                if (array_key_exists($field, $data)) $updates[$field] = $data[$field];
+            }
+            abort_unless($query->update($updates) === 1, 409, 'Этап уже изменён. Обновите страницу.');
+            DB::table('status_history')->insert([
+                'request_id' => $stage->request_id, 'old_status' => 'planned',
+                'new_status' => $data['status'], 'changed_by' => Auth::id(),
+                'comment' => ($data['status'] === 'submitted' ? 'Этап отправлен на проверку: ' : 'Изменён этап: ').$stage->title,
+                'created_at' => now(),
+            ]);
+            $this->notice($stage->customer_id, $data['status'] === 'submitted'
+                ? 'Этап «'.$stage->title.'» отправлен на проверку.'
+                : 'Исполнитель изменил этап «'.$stage->title.'».');
+        });
+
+        return back()->with('success', $data['status'] === 'submitted' ? 'Этап отправлен заказчику на проверку.' : 'Этап обновлён.');
     }
 
     public function reviewStage(Request $request, int $id)
     {
         $this->checkUser('customer');
-        $stage = DB::table('order_stages as s')->join('requests as r', 'r.id', '=', 's.request_id')
-            ->where('s.id', $id)->where('r.customer_id', Auth::id())->where('s.status', 'submitted')
-            ->select('s.*', 'r.id as request_id', 'r.customer_id')->first();
-        abort_unless($stage, 404);
         $data = $request->validate([
             'decision' => ['required', Rule::in(['done', 'planned'])],
-            'return_reason' => 'nullable|string|max:500'
+            'return_reason' => ['required_if:decision,planned', 'nullable', 'string', 'min:3', 'max:500'],
         ]);
-        if ($data['decision'] === 'planned' && empty($data['return_reason'])) {
-            return back()->withErrors(['return_reason' => 'Укажите, что нужно исправить.']);
-        }
-        DB::table('order_stages')->where('id', $id)->update([
-            'status' => $data['decision'],
-            'return_reason' => $data['decision'] === 'planned' ? $data['return_reason'] : null
-        ]);
-        DB::table('status_history')->insert(['request_id' => $stage->request_id, 'old_status' => 'submitted', 'new_status' => $data['decision'], 'changed_by' => Auth::id(), 'comment' => 'Решение по этапу '.$stage->title, 'created_at' => now()]);
-        $executorId = DB::table('offers')->where('request_id', $stage->request_id)->where('status', 'accepted')->value('executor_id');
-        $message = $data['decision'] === 'done' ? 'Заказчик подтвердил этап «'.$stage->title.'».' : 'Этап «'.$stage->title.'» возвращён на доработку: '.$data['return_reason'];
-        $this->notice($executorId, $message);
+
+        DB::transaction(function () use ($id, $data) {
+            $stage = DB::table('order_stages as s')->join('requests as r', 'r.id', '=', 's.request_id')
+                ->where('s.id', $id)->where('r.customer_id', Auth::id())
+                ->where('s.status', 'submitted')->select('s.*', 'r.customer_id')->lockForUpdate()->first();
+            abort_unless($stage, 404);
+
+            DB::table('order_stages')->where('id', $id)->where('status', 'submitted')->update([
+                'status' => $data['decision'],
+                'return_reason' => $data['decision'] === 'planned' ? $data['return_reason'] : null,
+            ]);
+            DB::table('status_history')->insert([
+                'request_id' => $stage->request_id, 'old_status' => 'submitted',
+                'new_status' => $data['decision'], 'changed_by' => Auth::id(),
+                'comment' => $data['decision'] === 'planned'
+                    ? 'Этап «'.$stage->title.'» возвращён на доработку: '.$data['return_reason']
+                    : 'Этап «'.$stage->title.'» принят заказчиком',
+                'created_at' => now(),
+            ]);
+            $executorId = DB::table('offers')->where('request_id', $stage->request_id)->where('status', 'accepted')->value('executor_id');
+            $this->notice($executorId, $data['decision'] === 'done'
+                ? 'Заказчик подтвердил этап «'.$stage->title.'».'
+                : 'Этап «'.$stage->title.'» возвращён на доработку: '.$data['return_reason']);
+        });
+
         return back()->with('success', 'Решение по этапу сохранено.');
     }
 
     public function sendOrderForReview(int $id)
     {
         $this->checkUser('executor');
-        $offer = DB::table('offers')->where('request_id', $id)->where('executor_id', Auth::id())->where('status', 'accepted')->first();
-        $order = DB::table('requests')->where('id', $id)->where('status', 'in_progress')->first();
-        abort_unless($offer && $order, 403);
-        $stages = DB::table('order_stages')->where('request_id', $id);
-        if (!$stages->exists()) return back()->withErrors(['stages' => 'Сначала создайте хотя бы один этап.']);
-        $sum = DB::table('order_stages')->where('request_id', $id)->sum('price');
-        if (abs($sum - $offer->price) > 0.01) return back()->withErrors(['stages' => 'Сумма этапов должна равняться стоимости принятого предложения.']);
-        if (DB::table('order_stages')->where('request_id', $id)->where('status', '!=', 'done')->exists()) return back()->withErrors(['stages' => 'Сначала завершите все этапы.']);
-        DB::table('requests')->where('id', $id)->update(['status' => 'review']);
-        DB::table('status_history')->insert(['request_id' => $id, 'old_status' => 'in_progress', 'new_status' => 'review', 'changed_by' => Auth::id(), 'comment' => 'Заказ отправлен на проверку', 'created_at' => now()]);
-        $customer = DB::table('requests')->where('id', $id)->value('customer_id');
-        $this->notice($customer, 'Заказ отправлен на итоговую проверку.');
+        DB::transaction(function () use ($id) {
+            $order = DB::table('requests')->where('id', $id)->where('status', 'in_progress')->lockForUpdate()->first();
+            abort_unless($order, 404);
+            $offer = DB::table('offers')->where('request_id', $id)->where('executor_id', Auth::id())->where('status', 'accepted')->first();
+            abort_unless($offer, 403);
+            $stages = DB::table('order_stages')->where('request_id', $id);
+            if (!$stages->exists()) abort(422, 'Сначала создайте хотя бы один этап.');
+            $sum = DB::table('order_stages')->where('request_id', $id)->sum('price');
+            if (abs($sum - $offer->price) > 0.01) abort(422, 'Сумма этапов должна равняться стоимости принятого предложения.');
+            if (DB::table('order_stages')->where('request_id', $id)->where('status', '!=', 'done')->exists()) abort(422, 'Сначала завершите все этапы.');
+            DB::table('requests')->where('id', $id)->where('status', 'in_progress')->update(['status' => 'review']);
+            DB::table('status_history')->insert([
+                'request_id' => $id, 'old_status' => 'in_progress', 'new_status' => 'review',
+                'changed_by' => Auth::id(), 'comment' => 'Заказ отправлен на итоговую проверку', 'created_at' => now(),
+            ]);
+            $this->notice($order->customer_id, 'Заказ отправлен на итоговую проверку.');
+        });
         return back()->with('success', 'Заказ отправлен заказчику на проверку.');
     }
 
     public function completeOrder(int $id)
     {
         $this->checkUser('customer');
-        $row = DB::table('requests')->where('id', $id)->where('customer_id', Auth::id())->where('status', 'review')->first();
-        abort_unless($row, 404);
-        DB::table('requests')->where('id', $id)->update(['status' => 'completed']);
-        DB::table('status_history')->insert(['request_id' => $id, 'old_status' => 'review', 'new_status' => 'completed', 'changed_by' => Auth::id(), 'comment' => 'Заказ принят заказчиком', 'created_at' => now()]);
-        $executorId = DB::table('offers')->where('request_id', $id)->where('status', 'accepted')->value('executor_id');
-        $this->notice($executorId, 'Заказ подтверждён и завершён.');
+        DB::transaction(function () use ($id) {
+            $row = DB::table('requests')->where('id', $id)->where('customer_id', Auth::id())->where('status', 'review')->lockForUpdate()->first();
+            abort_unless($row, 404);
+            abort_if(DB::table('order_stages')->where('request_id', $id)->where('status', '!=', 'done')->exists(), 409, 'Не все этапы подтверждены.');
+            DB::table('requests')->where('id', $id)->where('status', 'review')->update(['status' => 'completed']);
+            DB::table('status_history')->insert([
+                'request_id' => $id, 'old_status' => 'review', 'new_status' => 'completed',
+                'changed_by' => Auth::id(), 'comment' => 'Заказ принят заказчиком', 'created_at' => now(),
+            ]);
+            $executorId = DB::table('offers')->where('request_id', $id)->where('status', 'accepted')->value('executor_id');
+            $this->notice($executorId, 'Заказ подтверждён и завершён.');
+        });
         return back()->with('success', 'Заказ завершён. Теперь можно оставить отзыв.');
+    }
+
+    public function returnOrder(Request $request, int $id)
+    {
+        $this->checkUser('customer');
+        $data = $request->validate(['return_reason' => ['required', 'string', 'min:3', 'max:500']]);
+        DB::transaction(function () use ($id, $data) {
+            $order = DB::table('requests')->where('id', $id)->where('customer_id', Auth::id())
+                ->where('status', 'review')->lockForUpdate()->first();
+            abort_unless($order, 404);
+            DB::table('requests')->where('id', $id)->where('status', 'review')->update(['status' => 'in_progress']);
+            $stages = DB::table('order_stages')->where('request_id', $id)->where('status', 'done')->get();
+            foreach ($stages as $stage) {
+                DB::table('order_stages')->where('id', $stage->id)->update([
+                    'status' => 'planned', 'return_reason' => $data['return_reason'],
+                ]);
+                DB::table('status_history')->insert([
+                    'request_id' => $id, 'old_status' => 'done', 'new_status' => 'planned',
+                    'changed_by' => Auth::id(), 'comment' => 'Заказ возвращён на доработку: '.$data['return_reason'].' (этап '.$stage->title.')',
+                    'created_at' => now(),
+                ]);
+            }
+            DB::table('status_history')->insert([
+                'request_id' => $id, 'old_status' => 'review', 'new_status' => 'in_progress',
+                'changed_by' => Auth::id(), 'comment' => 'Заказ возвращён на доработку: '.$data['return_reason'],
+                'created_at' => now(),
+            ]);
+            $executorId = DB::table('offers')->where('request_id', $id)->where('status', 'accepted')->value('executor_id');
+            $this->notice($executorId, 'Заказ возвращён на доработку: '.$data['return_reason']);
+        });
+        return back()->with('success', 'Заказ возвращён исполнителю на доработку.');
     }
 
     public function storeReview(Request $request, int $id)
@@ -285,23 +378,102 @@ class PortalController extends Controller
     public function storeExecutorService(Request $request)
     {
         $this->checkUser('executor');
-        $data = $request->validate(['service_id' => 'required|exists:services,id', 'description' => 'nullable|string|max:500', 'min_price' => 'required|numeric|min:0', 'unit' => 'required|string|max:30', 'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120']);
-        if (!DB::table('services as s')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')->join('categories as c', 'c.id', '=', 'sc.category_id')->where('s.id', $data['service_id'])->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->exists()) return back()->withErrors(['service_id' => 'Выбранный вид услуги неактивен.']);
+        $data = $request->validate([
+            'service_id' => ['required', 'exists:services,id'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'min_price' => ['required', 'numeric', 'min:0'],
+            'unit' => ['required', 'string', 'max:30'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+        abort_unless(DB::table('services as s')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
+            ->join('categories as c', 'c.id', '=', 'sc.category_id')->where('s.id', $data['service_id'])
+            ->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->exists(), 422);
+        if (DB::table('executor_services')->where('executor_id', Auth::id())->where('service_id', $data['service_id'])->where('is_deleted', false)->exists()) {
+            return back()->withErrors(['service_id' => 'Эта услуга уже добавлена.']);
+        }
         $photo = $request->hasFile('photo') ? $request->file('photo')->store('uploads/services', 'public') : null;
         unset($data['photo']);
-        $exists = DB::table('executor_services')->where('executor_id', Auth::id())->where('service_id', $data['service_id'])->where('is_deleted', false)->exists();
-        if ($exists) return back()->withErrors(['service_id' => 'Эта услуга уже добавлена.']);
-        DB::table('executor_services')->insert($data + ['executor_id' => Auth::id(), 'photo' => $photo, 'is_deleted' => false, 'created_at' => now()]);
+        DB::table('executor_services')->insert($data + [
+            'executor_id' => Auth::id(), 'photo' => $photo, 'is_deleted' => false, 'created_at' => now(),
+        ]);
         return back()->with('success', 'Услуга добавлена в профиль.');
+    }
+
+    public function updateExecutorService(Request $request, int $id)
+    {
+        $this->checkUser('executor');
+        $service = DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->where('is_deleted', false)->first();
+        abort_unless($service, 404);
+        $data = $request->validate([
+            'service_id' => ['required', 'exists:services,id'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'min_price' => ['required', 'numeric', 'min:0'],
+            'unit' => ['required', 'string', 'max:30'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+        abort_unless(DB::table('services as s')->join('subcategories as sc', 'sc.id', '=', 's.subcategory_id')
+            ->join('categories as c', 'c.id', '=', 'sc.category_id')->where('s.id', $data['service_id'])
+            ->where('s.is_active', true)->where('sc.is_active', true)->where('c.is_active', true)->exists(), 422);
+        $duplicate = DB::table('executor_services')->where('executor_id', Auth::id())->where('service_id', $data['service_id'])
+            ->where('is_deleted', false)->where('id', '!=', $id)->exists();
+        if ($duplicate) return back()->withErrors(['service_id' => 'Такая услуга уже есть в вашем профиле.']);
+        if ($request->hasFile('photo')) {
+            if ($service->photo) Storage::disk('public')->delete($service->photo);
+            $data['photo'] = $request->file('photo')->store('uploads/services', 'public');
+        } else {
+            unset($data['photo']);
+        }
+        DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->update($data);
+        return back()->with('success', 'Услуга обновлена.');
+    }
+
+    public function deleteExecutorService(int $id)
+    {
+        $this->checkUser('executor');
+        $service = DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->where('is_deleted', false)->first();
+        abort_unless($service, 404);
+        DB::table('executor_services')->where('id', $id)->where('executor_id', Auth::id())->update(['is_deleted' => true]);
+        if ($service->photo) Storage::disk('public')->delete($service->photo);
+        return back()->with('success', 'Услуга удалена из профиля.');
     }
 
     public function storePortfolio(Request $request)
     {
         $this->checkUser('executor');
-        $data = $request->validate(['title' => 'required|string|max:150', 'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120']);
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
         $photo = $request->file('photo')->store('uploads/portfolio', 'public');
         DB::table('portfolio')->insert(['executor_id' => Auth::id(), 'title' => $data['title'], 'photo' => $photo, 'created_at' => now()]);
         return back()->with('success', 'Работа добавлена в портфолио.');
+    }
+
+    public function updatePortfolio(Request $request, int $id)
+    {
+        $this->checkUser('executor');
+        $item = DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->first();
+        abort_unless($item, 404);
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+        if ($request->hasFile('photo')) {
+            if ($item->photo) Storage::disk('public')->delete($item->photo);
+            $data['photo'] = $request->file('photo')->store('uploads/portfolio', 'public');
+        }
+        DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->update($data);
+        return back()->with('success', 'Работа в портфолио обновлена.');
+    }
+
+    public function deletePortfolio(int $id)
+    {
+        $this->checkUser('executor');
+        $item = DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->first();
+        abort_unless($item, 404);
+        DB::table('portfolio')->where('id', $id)->where('executor_id', Auth::id())->delete();
+        if ($item->photo) Storage::disk('public')->delete($item->photo);
+        return back()->with('success', 'Работа удалена из портфолио.');
     }
 
     public function tickets()
