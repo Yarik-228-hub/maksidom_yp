@@ -62,6 +62,8 @@ Route::post('/notifications/{id}/read', [NotificationController::class, 'read'])
 
 Route::get('/admin', [AdminController::class, 'dashboard'])->name('admin.dashboard');
 Route::get('/admin/moderation', [AdminController::class, 'moderation'])->name('admin.moderation');
+Route::get('/admin/content-moderation', [AdminController::class, 'contentModeration'])->name('admin.content-moderation');
+Route::post('/admin/content-moderation/{type}/{id}', [AdminController::class, 'updateContentModeration'])->whereNumber('id')->name('admin.content-moderation.update');
 Route::post('/admin/moderation/{id}', [AdminController::class, 'updateModeration'])->whereNumber('id')->name('admin.moderation.update');
 Route::get('/admin/users', [AdminController::class, 'users'])->name('admin.users');
 Route::get('/admin/users/{id}', [AdminController::class, 'user'])->whereNumber('id')->name('admin.users.show');
