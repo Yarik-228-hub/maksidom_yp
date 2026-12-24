@@ -13,7 +13,9 @@
 <div class="table-wrap card"><table class="table">
     <tr><th>ID</th><th>Название</th><th>Описание</th><th>Подкатегорий</th><th>Статус</th><th>Действия</th></tr>
     @foreach($categories as $item)
-        <tr><td>{{ $item->id }}</td><td><b>{{ $item->name }}</b>@if($item->image)<br><img src="{{ asset('storage/'.$item->image) }}" width="56" alt="">@endif</td><td>{{ $item->description }}</td><td>{{ $item->subs }}</td>
+        <tr><td>{{ $item->id }}</td><td><b>{{ $item->name }}</b>@if(!empty($item->image))
+                    <br><img src="{{ asset('storage/'.$item->image) }}" width="56" alt="">
+                @endif</td><td>{{ $item->description }}</td><td>{{ $item->subs }}</td>
         <td><span class="status {{ $item->is_active?'status-approved':'status-blocked' }}">{{ $item->is_active?'Активна':'Неактивна' }}</span></td>
         <td class="actions">
             <a class="btn btn-light btn-sm" href="{{ route('admin.categories',['edit'=>$item->id]) }}">Изменить</a>
