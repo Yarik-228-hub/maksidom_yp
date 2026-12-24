@@ -5,7 +5,6 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CabinetController;
 use App\Http\Controllers\AdminController;
-use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortalController;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
