@@ -3,10 +3,9 @@
 @section('content')
 <div class="admin">
     <aside class="admin-side">
-        <a class="logo" href="{{ route('admin.dashboard') }}"><span class="logo-ico">⌂</span><span>мастер<b>дом</b></span></a>
+        <a class="logo" href="{{ route('admin.moderation') }}"><span class="logo-ico">⌂</span><span>мастер<b>дом</b></span></a>
         <div class="admin-role">Администратор: {{ auth()->user()->login }}</div>
         <nav>
-            <a class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}">Статистика</a>
             <a class="{{ request()->routeIs('admin.moderation') ? 'active' : '' }}" href="{{ route('admin.moderation') }}">Модерация исполнителей</a>
             <a class="{{ request()->routeIs('admin.content-moderation*') ? 'active' : '' }}" href="{{ route('admin.content-moderation') }}">Модерация услуг и портфолио</a>
             <a class="{{ request()->routeIs('admin.users*') ? 'active' : '' }}" href="{{ route('admin.users') }}">Пользователи</a>
