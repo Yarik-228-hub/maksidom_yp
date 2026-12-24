@@ -38,9 +38,7 @@ class AdminController extends Controller
             'rejected' => 'Профиль отклонён. Замечания администратора: '.($data['moderation_comment'] ?? 'Исправьте данные и отправьте повторно.'),
             default => 'Деятельность исполнителя приостановлена администратором.',
         };
-        DB::table('notifications')->insert([
-            'user_id'=>$id,'text'=>$message,'is_read'=>false,'created_at'=>now(),
-        ]);
+        // Уведомления отключены.
         return back()->with('success','Статус профиля обновлён.');
     }
 
@@ -99,10 +97,7 @@ class AdminController extends Controller
                 DB::table('executor_profiles')->where('user_id',$id)->whereIn('moderation_status',['approved','blocked'])
                     ->update(['moderation_status'=>$blocked ? 'blocked' : 'approved']);
             }
-            DB::table('notifications')->insert([
-                'user_id'=>$id,'text'=>$blocked ? 'Ваш аккаунт заблокирован администратором.' : 'Ваш аккаунт разблокирован.',
-                'is_read'=>false,'created_at'=>now(),
-            ]);
+            // Уведомления отключены.
         });
         return back()->with('success',$blocked ? 'Пользователь заблокирован.' : 'Пользователь разблокирован.');
     }
@@ -284,10 +279,7 @@ class AdminController extends Controller
             $message = $data['status'] === 'approved'
                 ? $label.' одобрена модератором и опубликована.'
                 : $label.' отклонена модератором: '.$data['moderation_comment'];
-            DB::table('notifications')->insert([
-                'user_id' => $item->executor_id, 'text' => $message,
-                'is_read' => false, 'created_at' => now(),
-            ]);
+            // Уведомления отключены.
         });
 
         return back()->with('success', 'Решение по материалу сохранено.');
@@ -351,7 +343,7 @@ class AdminController extends Controller
         $data = $request->validate(['message' => 'required|string|min:2|max:5000', 'status' => ['required', Rule::in(['new', 'in_progress', 'waiting_user', 'solved', 'closed'])]]);
         DB::table('ticket_messages')->insert(['ticket_id' => $id, 'user_id' => auth()->id(), 'message' => $data['message'], 'created_at' => now()]);
         DB::table('tickets')->where('id', $id)->update(['status' => $data['status']]);
-        DB::table('notifications')->insert(['user_id' => $ticket->user_id, 'text' => 'Администратор ответил на обращение №'.$id.'.', 'is_read' => false, 'created_at' => now()]);
+        // Уведомления отключены.
         return back()->with('success', 'Ответ отправлен.');
     }
 
