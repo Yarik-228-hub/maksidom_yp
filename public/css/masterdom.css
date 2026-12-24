@@ -478,3 +478,27 @@ button:disabled, input[type="submit"]:disabled, input[type="button"]:disabled {
     .form-actions { width: 100%; }
     .form-actions .btn { flex: 1 1 auto; }
 }
+
+
+/* Аккуратная компоновка раздела поддержки и переписки */
+.ticket-page, .ticket-conversation { width: 100%; max-width: 1080px; margin: 0 auto; }
+.ticket-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(280px, .85fr); gap: 18px; align-items: start; }
+.ticket-form-card, .ticket-history-card, .ticket-reply-form { min-width: 0; }
+.ticket-form-card .form-card { padding: 0; border: 0; box-shadow: none; }
+.ticket-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ticket-history-row:last-child { border-bottom: 0; }
+.ticket-history-row a { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.ticket-conversation-head { align-items: flex-start; gap: 16px; }
+.ticket-conversation-head h1 { overflow-wrap: anywhere; }
+.ticket-messages { display: grid; gap: 0; }
+.ticket-message { min-width: 0; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.ticket-message:first-child { padding-top: 0; }
+.ticket-message:last-child { border-bottom: 0; padding-bottom: 0; }
+.ticket-message-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.ticket-message p { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.ticket-reply-form { margin-top: 18px; }
+@media (max-width: 760px) {
+  .ticket-layout { grid-template-columns: minmax(0, 1fr); }
+  .ticket-conversation-head { flex-direction: column; }
+  .ticket-history-row { align-items: flex-start; flex-direction: column; }
+}
