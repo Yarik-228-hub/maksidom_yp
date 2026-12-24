@@ -114,10 +114,18 @@ class PortalController extends Controller
     public function cancelRequest(int $id)
     {
         $this->checkUser('customer');
-        $row = DB::table('requests')->where('id', $id)->where('customer_id', Auth::id())->first();
-        abort_unless($row && in_array($row->status, ['open', 'choosing'], true), 403);
-        DB::table('requests')->where('id', $id)->update(['status' => 'cancelled']);
-        DB::table('status_history')->insert(['request_id' => $id, 'old_status' => $row->status, 'new_status' => 'cancelled', 'changed_by' => Auth::id(), 'comment' => 'Заявка отменена заказчиком', 'created_at' => now()]);
+        DB::transaction(function () use ($id) {
+            $row = DB::table('requests')->where('id', $id)->where('customer_id', Auth::id())->lockForUpdate()->first();
+            abort_unless($row && in_array($row->status, ['open', 'choosing'], true), 403);
+            DB::table('requests')->where('id', $id)->update(['status' => 'cancelled']);
+            DB::table('status_history')->insert([
+                'request_id' => $id, 'old_status' => $row->status, 'new_status' => 'cancelled',
+                'changed_by' => Auth::id(), 'comment' => 'Заявка отменена заказчиком', 'created_at' => now(),
+            ]);
+            foreach (DB::table('offers')->where('request_id', $id)->whereIn('status', ['pending', 'accepted'])->pluck('executor_id') as $executorId) {
+                $this->notice($executorId, 'Заказчик отменил заявку «'.$row->title.'».');
+            }
+        });
         return back()->with('success', 'Заявка отменена.');
     }
 
@@ -159,7 +167,11 @@ class PortalController extends Controller
         $this->checkUser('executor');
         $offer = DB::table('offers')->where('id', $id)->where('executor_id', Auth::id())->where('status', 'pending')->first();
         abort_unless($offer, 404);
-        DB::table('offers')->where('id', $id)->update(['status' => 'withdrawn']);
+        DB::transaction(function () use ($id, $offer) {
+            DB::table('offers')->where('id', $id)->where('status', 'pending')->update(['status' => 'withdrawn']);
+            $customerId = DB::table('requests')->where('id', $offer->request_id)->value('customer_id');
+            $this->notice($customerId, 'Исполнитель отозвал предложение по вашей заявке.');
+        });
         return back()->with('success', 'Предложение отозвано.');
     }
 
@@ -176,7 +188,7 @@ class PortalController extends Controller
             DB::table('offers')->where('request_id', $row->id)->where('id', '!=', $id)->where('status', 'pending')->update(['status' => 'rejected']);
             DB::table('offers')->where('id', $id)->update(['status' => 'accepted']);
             DB::table('requests')->where('id', $row->id)->update(['status' => 'in_progress']);
-            DB::table('status_history')->insert(['request_id' => $row->id, 'old_status' => 'open', 'new_status' => 'in_progress', 'changed_by' => Auth::id(), 'comment' => 'Заказчик выбрал исполнителя', 'created_at' => now()]);
+            DB::table('status_history')->insert(['request_id' => $row->id, 'old_status' => $row->status, 'new_status' => 'in_progress', 'changed_by' => Auth::id(), 'comment' => 'Заказчик выбрал исполнителя', 'created_at' => now()]);
             $this->notice($offer->executor_id, 'Ваше предложение принято. Заказ перешёл в работу.');
             $otherIds = DB::table('offers')->where('request_id', $row->id)->where('status', 'rejected')->pluck('executor_id');
             foreach ($otherIds as $otherId) $this->notice($otherId, 'Заказчик выбрал другого исполнителя.');
@@ -187,16 +199,28 @@ class PortalController extends Controller
     public function storeStage(Request $request, int $id)
     {
         $this->checkUser('executor');
-        $offer = DB::table('offers')->where('request_id', $id)->where('executor_id', Auth::id())->where('status', 'accepted')->first();
-        $order = DB::table('requests')->where('id', $id)->where('status', 'in_progress')->first();
-        abort_unless($offer && $order, 403);
-        $data = $request->validate(['title' => 'required|string|max:150', 'description' => 'nullable|string|max:500', 'planned_date' => 'required|date', 'price' => 'required|numeric|min:0.01']);
-        $sum = DB::table('order_stages')->where('request_id', $id)->sum('price');
-        if ($sum + $data['price'] > $offer->price) return back()->withErrors(['price' => 'Сумма этапов не должна превышать цену предложения.']);
-        DB::table('order_stages')->insert($data + ['request_id' => $id, 'status' => 'planned']);
-        DB::table('status_history')->insert(['request_id' => $id, 'old_status' => null, 'new_status' => 'stage_created', 'changed_by' => Auth::id(), 'comment' => 'Создан этап: '.$data['title'], 'created_at' => now()]);
-        $customer = DB::table('requests')->where('id', $id)->value('customer_id');
-        $this->notice($customer, 'Исполнитель добавил этап работ.');
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'planned_date' => ['required', 'date'],
+            'price' => ['required', 'numeric', 'min:0.01'],
+        ]);
+
+        DB::transaction(function () use ($data, $id) {
+            $order = DB::table('requests')->where('id', $id)->where('status', 'in_progress')->lockForUpdate()->first();
+            $offer = DB::table('offers')->where('request_id', $id)->where('executor_id', Auth::id())->where('status', 'accepted')->first();
+            abort_unless($order && $offer, 403);
+            $sum = DB::table('order_stages')->where('request_id', $id)->sum('price');
+            if ($sum + $data['price'] > $offer->price) abort(422, 'Сумма этапов не должна превышать цену предложения.');
+
+            DB::table('order_stages')->insert($data + ['request_id' => $id, 'status' => 'planned']);
+            DB::table('status_history')->insert([
+                'request_id' => $id, 'old_status' => null, 'new_status' => 'stage_created',
+                'changed_by' => Auth::id(), 'comment' => 'Создан этап: '.$data['title'], 'created_at' => now(),
+            ]);
+            $this->notice($order->customer_id, 'Исполнитель добавил этап работ «'.$data['title'].'».');
+        });
+
         return back()->with('success', 'Этап добавлен.');
     }
 
