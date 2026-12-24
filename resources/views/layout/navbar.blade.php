@@ -14,14 +14,10 @@
         <div class="top-actions">
             @auth
                 @php
-                    $unreadHeader = \Illuminate\Support\Facades\DB::table('notifications')->where('user_id', auth()->id())->where('is_read', false)->count();
-                    $firstName = explode(' ', auth()->user()->fio)[0] ?? auth()->user()->fio;
-                    $initialsHeader = collect(preg_split('/\s+/u', trim(auth()->user()->fio)))->take(2)->map(fn($part) => mb_substr($part,0,1))->join('');
+                    $displayName = collect(preg_split('/\s+/u', trim(auth()->user()->fio)))->take(2)->implode(' ');
                 @endphp
                 <a class="user-chip" href="{{ route('cabinet') }}">
-                    <span class="avatar sm">{{ $initialsHeader }}</span>
-                    <span class="user-name">{{ $firstName }}</span>
-                    @if($unreadHeader)<span class="badge-count">{{ $unreadHeader }}</span>@endif
+                    <span class="user-name">{{ $displayName }}</span>
                 </a>
                 <form method="post" action="{{ route('logout') }}" class="inline">@csrf<button class="btn btn-light" type="submit">Выйти</button></form>
             @else
