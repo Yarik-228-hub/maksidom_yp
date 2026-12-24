@@ -518,8 +518,14 @@ class PortalController extends Controller
     {
         $this->checkUser();
         $data = $request->validate(['subject' => 'required|string|max:150', 'description' => 'required|string|min:10|max:5000', 'request_id' => 'nullable|exists:requests,id']);
-        $id = DB::table('tickets')->insertGetId($data + ['user_id' => Auth::id(), 'status' => 'new', 'created_at' => now()]);
-        DB::table('ticket_messages')->insert(['ticket_id' => $id, 'user_id' => Auth::id(), 'message' => $data['description'], 'created_at' => now()]);
+        $id = DB::transaction(function () use ($data) {
+            $id = DB::table('tickets')->insertGetId($data + ['user_id' => Auth::id(), 'status' => 'new', 'created_at' => now()]);
+            DB::table('ticket_messages')->insert(['ticket_id' => $id, 'user_id' => Auth::id(), 'message' => $data['description'], 'created_at' => now()]);
+            foreach (DB::table('users')->where('role', 'admin')->pluck('id') as $adminId) {
+                $this->notice($adminId, 'Создано новое обращение №'.$id.'.');
+            }
+            return $id;
+        });
         return redirect()->route('tickets.show', $id)->with('success', 'Обращение создано.');
     }
 
